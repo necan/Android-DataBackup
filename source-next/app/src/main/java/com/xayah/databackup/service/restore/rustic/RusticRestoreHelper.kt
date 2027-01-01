@@ -31,7 +31,7 @@ internal class RusticRestoreHelper : RestoreHelper {
                         password = password,
                         snapshotId = snapshotId,
                         packageName = app.packageName,
-                        userId = app.userId,
+                        userId = app.targetUserId,
                         apkPaths = apkPaths
                     )
                     onEvent(RestoreEvent.AppPartCompleted(task, setOf(BackupSourceCategory.Apk)))
@@ -43,7 +43,7 @@ internal class RusticRestoreHelper : RestoreHelper {
                         password = password,
                         snapshotId = snapshotId,
                         packageName = app.packageName,
-                        userId = app.userId,
+                        userId = app.targetUserId,
                         sourceUserId = app.userId,
                         internalDataPaths = internalDataPaths,
                     )
@@ -61,11 +61,23 @@ internal class RusticRestoreHelper : RestoreHelper {
                         password = password,
                         snapshotId = snapshotId,
                         packageName = app.packageName,
-                        userId = app.userId,
+                        userId = app.targetUserId,
                         sourceUserId = app.userId,
                         externalDataPaths = externalDataPaths,
                     )
                     onEvent(RestoreEvent.AppPartCompleted(task, parts))
+                }
+                val metadata = app.runtimeMetadata
+                if (metadata != null) {
+                    val pendingSsaid = RemoteRootService.restoreAppPermissionsAndCollectSsaid(
+                        packageName = app.packageName,
+                        targetUserId = app.targetUserId,
+                        label = app.label,
+                        metadata = metadata,
+                    )
+                    if (pendingSsaid != null) {
+                        onEvent(RestoreEvent.AppSsaidPending(task = task, change = pendingSsaid))
+                    }
                 }
                 emptyList()
             }

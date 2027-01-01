@@ -2,11 +2,14 @@ package com.xayah.databackup.data
 
 import android.os.Process
 import android.os.UserHandleHidden
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.adapter
 import com.xayah.databackup.database.entity.App
 import com.xayah.databackup.database.entity.Info
 import com.xayah.databackup.database.entity.Option
 import com.xayah.databackup.database.entity.Storage
 import com.xayah.databackup.entity.BackupConfig
+import com.xayah.databackup.entity.backup.AppRuntimeMetadata
 import com.xayah.databackup.entity.backup.BackupSourcePath
 import com.xayah.databackup.entity.restore.RestoreSource
 import com.xayah.databackup.entity.restore.RestoreSourceInfo
@@ -35,6 +38,8 @@ class ArchiveRepository {
         }
         val apps = mutableMapOf<String, App>()
         val sources = mutableMapOf<String, List<BackupSourcePath>>()
+        val metadataMap = mutableMapOf<String, AppRuntimeMetadata>()
+        val metadataAdapter = Moshi.Builder().build().adapter<AppRuntimeMetadata>()
         for (directory in RemoteRootService.listFilePaths(path = PathHelper.getBackupAppsDir(config.path), listFiles = false, listDirs = true)) {
             val source = ArchiveRestorePaths.parseAppDirectory(PathHelper.getChildPath(directory.path)) ?: continue
             val packageName = source.packageName
@@ -57,12 +62,19 @@ class ArchiveRepository {
                 storage = Storage()
             )
             sources[id] = paths.map { (path, category) -> BackupSourcePath(path, category) }
+            val metadataPath = PathHelper.getBackupAppsMetadataFilePath(parent = config.path, packageName = packageName, userId = userId)
+            if (RemoteRootService.exists(metadataPath)) {
+                runCatching { metadataAdapter.fromJson(RemoteRootService.readText(metadataPath)) }.getOrNull()?.let { metadata ->
+                    metadataMap[id] = metadata
+                }
+            }
         }
         val inventory = RestoreMetadataHelper().deserializeInventory(files).copy(
             usersMap = apps.values.map { it.userId }.distinct().associateWith { it.toString() },
             apps = apps,
             appSources = sources,
             availableAppParts = sources.mapValues { (_, paths) -> paths.map { it.category }.toSet() },
+            appRuntimeMetadata = metadataMap,
         )
         RestoreState(
             loading = false,

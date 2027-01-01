@@ -68,6 +68,9 @@ class RusticRestoreMetadataHelper {
                 app.included.map { it.category }.filter { it in AppRestoreParts }.toSet()
             },
             appSources = apps.mapValues { (_, app) -> app.included },
+            appRuntimeMetadata = apps.mapNotNull { (id, app) ->
+                app.runtimeMetadata?.let { id to it }
+            }.toMap(),
             files = manifest.included.filter { it.category == BackupSourceCategory.File }.distinctBy { it.path }
                 .associate { RestoreRecordId.getFileId(it.path) to it.path },
         )

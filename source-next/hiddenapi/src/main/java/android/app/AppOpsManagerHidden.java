@@ -24,6 +24,7 @@ import dev.rikka.tools.refine.RefineAs;
 
 @RefineAs(AppOpsManager.class)
 public class AppOpsManagerHidden {
+    public static final int OP_NONE = -1;
     public static final int OP_WRITE_SMS = 15;
 
     /**
@@ -32,6 +33,18 @@ public class AppOpsManagerHidden {
     @RequiresApi(Build.VERSION_CODES.P)
     public static final String OPSTR_WRITE_SMS = "android:write_sms";
 
+    public static int permissionToOpCode(String permission) {
+        throw new RuntimeException("Stub!");
+    }
+
+    public static int strOpToOp(String op) {
+        throw new RuntimeException("Stub!");
+    }
+
+    public static String opToPublicName(int op) {
+        throw new RuntimeException("Stub!");
+    }
+
     /**
      * Like {@link #checkOp} but instead of throwing a {@link SecurityException} it
      * returns {@link #MODE_ERRORED}.
@@ -39,6 +52,10 @@ public class AppOpsManagerHidden {
      * @hide
      */
     public int checkOpNoThrow(int op, int uid, String packageName) {
+        throw new RuntimeException("Stub!");
+    }
+
+    public int checkOpNoThrow(String op, int uid, String packageName) {
         throw new RuntimeException("Stub!");
     }
 

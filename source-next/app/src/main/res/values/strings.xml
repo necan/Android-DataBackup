@@ -601,4 +601,22 @@
     <string name="zygisk_guard_module_session_locks" tools:ignore="UnusedResources">Launch blocking is only active during backup or restore and clears automatically when finished or after a reboot.</string>
     <string name="backup_saving_snapshot">Saving snapshot…</string>
     <string name="backup_retrying">Retrying backup…</string>
+    <string name="ssaid_pending_title">Pending SSAID changes</string>
+    <string name="ssaid_pending_desc">%1$d app(s) require applying their backed-up Android ID (SSAID) offline so device-bound apps work properly.</string>
+    <string name="ssaid_apply_and_soft_reboot">Apply SSAID &amp; Soft Reboot</string>
+    <string name="ssaid_apply_confirm_desc">Android framework will restart briefly (~15s) to safely write settings_ssaid.xml without being overwritten by SettingsProvider. Your data will not be lost.</string>
+    <string name="ssaid_apply_failed">Failed to dispatch offline SSAID commit. Check root permission and retry.</string>
+    <string name="ssaid_applying">Applying SSAID and restarting framework…</string>
+    <string name="target_user_mapping">Target user mapping</string>
+    <string name="user_mapping_summary">Source user %1$d → Target user %2$s</string>
+    <string name="user_locked_tag">Locked</string>
+    <string name="user_unlocked_tag">Unlocked</string>
+    <string name="fbe_user_locked_title">Target user is locked</string>
+    <string name="fbe_user_locked_desc">Target user %1$s storage is encrypted (FBE locked). Switch to that user (e.g. Second Space) once to unlock it, then return and tap retry.</string>
+    <string name="backup_storage_directory">Backup storage directory</string>
+    <string name="external_storage_otg">External / USB OTG</string>
+    <string name="internal_storage_label">Internal storage</string>
+    <string name="storage_volume_subtitle">%1$s · %2$s free / %3$s</string>
+    <string name="refresh_volumes">Refresh</string>
+    <string name="custom_backup_path">Custom path</string>
 </resources>

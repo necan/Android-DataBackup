@@ -184,6 +184,8 @@ internal class RestoreProcessRepository(
                                         startedParts.removeAll(event.parts)
                                     }
 
+                                    is RestoreEvent.AppSsaidPending -> Unit
+
                                     else -> error("Unexpected backend restore event")
                                 }
                                 onEvent(event)

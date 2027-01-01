@@ -2,6 +2,7 @@ package com.xayah.databackup.entity.rustic
 
 import com.squareup.moshi.JsonClass
 import com.xayah.databackup.entity.backup.ApkInstallSource
+import com.xayah.databackup.entity.backup.AppRuntimeMetadata
 import com.xayah.databackup.entity.backup.BackupSkippedSource
 import com.xayah.databackup.entity.backup.BackupSourcePath
 
@@ -28,6 +29,7 @@ data class RusticAppManifest(
     val included: List<BackupSourcePath>,
     val skipped: List<BackupSkippedSource>,
     val installSource: ApkInstallSource?,
+    val runtimeMetadata: AppRuntimeMetadata? = null,
 )
 
 /** Describes the DataBackup metadata and source inventory stored in a Rustic snapshot. */

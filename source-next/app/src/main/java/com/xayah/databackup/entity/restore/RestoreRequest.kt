@@ -1,12 +1,14 @@
 package com.xayah.databackup.entity.restore
 
 import com.xayah.databackup.entity.BackupBackendType
+import com.xayah.databackup.entity.backup.AppRuntimeMetadata
 import com.xayah.databackup.entity.backup.BackupSourceCategory
 import com.xayah.databackup.entity.backup.BackupSourcePath
 import kotlin.uuid.Uuid
 
 /**
- * Captures the restore parameters and selected tasks. Apps are restored to their source user IDs.
+ * Captures the restore parameters and selected tasks. Apps default to their source user IDs
+ * unless explicitly remapped via [RestoreState.userRemap].
  */
 internal class RestoreRequest(
     val source: RestoreSource,
@@ -38,7 +40,10 @@ private fun List<RestoreTask>.deepCopy(): List<RestoreTask> = map { task ->
 internal data class RestoreAppSource(
     val packageName: String,
     val userId: Int,
+    val targetUserId: Int = userId,
+    val label: String = packageName,
     val paths: List<BackupSourcePath>,
+    val runtimeMetadata: AppRuntimeMetadata? = null,
 )
 
 /**
@@ -83,7 +88,18 @@ internal fun RestoreState.toRestoreRequest(): RestoreRequest {
                 require(parts.isNotEmpty() && AppRestoreParts.containsAll(parts)) { "No restorable app parts selected" }
                 val paths = inventory.appSources[id].orEmpty().filter { it.category in parts }.distinct()
                 require(paths.map { it.category }.toSet() == parts) { "Selected app paths are missing from the snapshot" }
-                RestoreTask.App(id = id, source = RestoreAppSource(app.packageName, app.userId, paths))
+                val targetUserId = userRemap[app.userId] ?: app.userId
+                RestoreTask.App(
+                    id = id,
+                    source = RestoreAppSource(
+                        packageName = app.packageName,
+                        userId = app.userId,
+                        targetUserId = targetUserId,
+                        label = app.info.label.ifBlank { app.packageName },
+                        paths = paths,
+                        runtimeMetadata = inventory.appRuntimeMetadata[id],
+                    ),
+                )
             }
         }
     }

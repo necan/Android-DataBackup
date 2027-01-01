@@ -44,9 +44,15 @@ interface IRemoteRootService {
     List<String> restoreRusticNetworks(String repositoryPath, String password, String snapshotId, in List<String> networkIds, IRestoreCallback callback);
     List<String> restoreRusticMessages(String repositoryPath, String password, String snapshotId, in List<String> messageIds, IRestoreCallback callback);
 
-    void restoreArchiveApp(String archivePath, String packageName, int userId, in List<String> paths);
+    void restoreArchiveApp(String archivePath, String packageName, int userId, int sourceUserId, in List<String> paths);
     List<String> restoreArchiveNetworks(String archivePath, in List<String> networkIds, IRestoreCallback callback);
     List<String> restoreArchiveMessages(String archivePath, in List<String> messageIds, IRestoreCallback callback);
+
+    boolean isUserUnlocked(int userId);
+    @nullable String collectAppRuntimeMetadataJson(String packageName, int userId);
+    @nullable String restoreAppPermissionsAndCollectSsaid(String packageName, int targetUserId, String label, String metadataJson);
+    boolean commitPendingSsaidsAndSoftReboot(String pendingChangesJson);
+    String listMountedStorageVolumesJson();
 
     IApkInstallerConnection openApkInstallSession(String action, IBinder owner);
     void closeApkInstallSession(String action);

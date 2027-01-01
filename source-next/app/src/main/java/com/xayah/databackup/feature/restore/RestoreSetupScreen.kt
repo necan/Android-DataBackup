@@ -61,6 +61,10 @@ import com.xayah.databackup.feature.RestoreContactsRoute
 import com.xayah.databackup.feature.RestoreMessagesRoute
 import com.xayah.databackup.feature.RestoreNetworksRoute
 import com.xayah.databackup.service.restore.RestoreRecordId
+import com.xayah.databackup.ui.component.DataBackupDialog
+import com.xayah.databackup.ui.component.DialogActionButton
+import com.xayah.databackup.ui.component.DialogDismissButton
+import com.xayah.databackup.ui.component.DialogIcon
 import com.xayah.databackup.ui.component.InlineNotice
 import com.xayah.databackup.ui.component.Preference
 import com.xayah.databackup.ui.component.PreferenceGroup
@@ -87,8 +91,10 @@ internal fun RestoreSetupScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val activeTask by viewModel.activeTask.collectAsStateWithLifecycle()
+    val deviceUsers by viewModel.deviceUsers.collectAsStateWithLifecycle()
     var isBusyDialogVisible by rememberSaveable { mutableStateOf(false) }
     var restorePreparationFailed by rememberSaveable { mutableStateOf(false) }
+    var lockedTargetUser by remember { mutableStateOf<DeviceUserStatus?>(null) }
     if (isBusyDialogVisible) {
         activeTask?.let { task ->
             TaskBusyDialog(
@@ -100,22 +106,54 @@ internal fun RestoreSetupScreen(
             )
         }
     }
+    lockedTargetUser?.let { locked ->
+        DataBackupDialog(
+            title = stringResource(R.string.fbe_user_locked_title),
+            onDismissRequest = { lockedTargetUser = null },
+            icon = { DialogIcon(imageVector = ImageVector.vectorResource(R.drawable.ic_badge_info)) },
+            content = {
+                Text(stringResource(R.string.fbe_user_locked_desc, "${locked.name} (${locked.id})"))
+            },
+            confirmButton = {
+                DialogActionButton(
+                    text = stringResource(R.string.retry),
+                    onClick = {
+                        lockedTargetUser = null
+                        viewModel.refreshDeviceUsers()
+                    },
+                )
+            },
+            dismissButton = {
+                DialogDismissButton(
+                    text = stringResource(R.string.cancel),
+                    onClick = { lockedTargetUser = null },
+                )
+            },
+        )
+    }
     RestoreSetupContent(
         uiState = uiState,
+        deviceUsers = deviceUsers,
         onBack = onBack,
         onRetry = onRetry,
+        onSetUserRemap = viewModel::setUserRemap,
         onStart = {
             restorePreparationFailed = false
             if (activeTask != null) {
                 isBusyDialogVisible = true
             } else {
-                val taskId = viewModel.startRestore()
-                if (taskId != null) {
-                    onStarted(taskId)
-                } else if (viewModel.activeTask.value != null) {
-                    isBusyDialogVisible = true
+                val locked = viewModel.findFirstLockedTargetUser()
+                if (locked != null) {
+                    lockedTargetUser = locked
                 } else {
-                    restorePreparationFailed = true
+                    val taskId = viewModel.startRestore()
+                    if (taskId != null) {
+                        onStarted(taskId)
+                    } else if (viewModel.activeTask.value != null) {
+                        isBusyDialogVisible = true
+                    } else {
+                        restorePreparationFailed = true
+                    }
                 }
             }
         },
@@ -142,10 +180,12 @@ internal fun RestoreSetupScreen(
 @Composable
 internal fun RestoreSetupContent(
     uiState: RestoreSetupUiState,
+    deviceUsers: List<DeviceUserStatus> = emptyList(),
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onSelectCategory: (RestoreCategory, Boolean) -> Unit,
     onOpenCategory: (RestoreCategory) -> Unit,
+    onSetUserRemap: (Int, Int) -> Unit = { _, _ -> },
     onStart: () -> Unit = {},
     startErrorMessage: String? = null,
 ) {
@@ -246,6 +286,45 @@ internal fun RestoreSetupContent(
                             }
                         }
                         RestoreSourceInfo(uiState.sourceInfo, state.loading)
+                        val sourceUsers = remember(state.inventory?.usersMap) {
+                            state.inventory?.usersMap?.keys?.sorted().orEmpty()
+                        }
+                        if (state.loading.not() && state.failed.not() && sourceUsers.isNotEmpty() && deviceUsers.size > 1) {
+                            Spacer(modifier = Modifier.size(16.dp))
+                            SectionHeader(
+                                modifier = Modifier.padding(bottom = 8.dp),
+                                title = stringResource(R.string.target_user_mapping),
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            PreferenceGroup {
+                                sourceUsers.forEach { sourceUserId ->
+                                    val targetUserId = state.userRemap[sourceUserId] ?: sourceUserId
+                                    val targetUser = deviceUsers.firstOrNull { it.id == targetUserId }
+                                    val lockSuffix = if (targetUser == null) {
+                                        ""
+                                    } else if (targetUser.isUnlocked) {
+                                        " (${stringResource(R.string.user_unlocked_tag)})"
+                                    } else {
+                                        " (${stringResource(R.string.user_locked_tag)})"
+                                    }
+                                    val targetDisplay = if (targetUser != null) {
+                                        "${targetUser.name} [${targetUser.id}]$lockSuffix"
+                                    } else {
+                                        targetUserId.toString()
+                                    }
+                                    Preference(
+                                        icon = ImageVector.vectorResource(R.drawable.ic_user_round),
+                                        title = stringResource(R.string.user_mapping_summary, sourceUserId, targetDisplay),
+                                        subtitle = state.inventory?.usersMap?.get(sourceUserId) ?: "u$sourceUserId",
+                                        onClick = {
+                                            val currentIdx = deviceUsers.indexOfFirst { it.id == targetUserId }
+                                            val nextUser = deviceUsers[(currentIdx + 1) % deviceUsers.size]
+                                            onSetUserRemap(sourceUserId, nextUser.id)
+                                        },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {

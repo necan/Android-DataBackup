@@ -5,18 +5,23 @@ import com.xayah.databackup.App
 import com.xayah.databackup.data.RestoreProcessRepository
 import com.xayah.databackup.entity.BackupBackendType
 import com.xayah.databackup.entity.backup.BackupSourceCategory
+import com.xayah.databackup.entity.restore.PendingSsaidChange
 import com.xayah.databackup.entity.restore.RestoreCategory
 import com.xayah.databackup.entity.restore.RestoreItemStatus
 import com.xayah.databackup.entity.restore.RestoreProcessState
 import com.xayah.databackup.entity.restore.RestoreProcessStatus
 import com.xayah.databackup.entity.restore.RestoreRecordResult
 import com.xayah.databackup.entity.restore.RestoreRecordStatus
+import com.xayah.databackup.rootservice.RemoteRootService
 import com.xayah.databackup.service.RestoreService
 import com.xayah.databackup.util.BaseViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 internal data class RestoreCurrentApp(
@@ -41,6 +46,9 @@ internal data class RestoreProcessUiState(
     val status: RestoreProcessStatus,
     val overallProgress: String,
     val items: List<RestoreProcessItemUiState>,
+    val pendingSsaidChanges: List<PendingSsaidChange> = emptyList(),
+    val isCommittingSsaid: Boolean = false,
+    val ssaidCommitFailed: Boolean = false,
     val isExpired: Boolean = false,
 ) {
     val isProcessing: Boolean get() = status == RestoreProcessStatus.Pending || status == RestoreProcessStatus.Processing
@@ -54,14 +62,41 @@ internal data class RestoreProcessUiState(
 
 internal class RestoreProcessViewModel(private val mProcessRepo: RestoreProcessRepository, private val mTaskId: String) : BaseViewModel() {
     private val mState = mProcessRepo.getState(mTaskId)
-    val uiState: StateFlow<RestoreProcessUiState> = mState.map { it.toRestoreProcessUiState() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), mState.value.toRestoreProcessUiState())
+    private val _isCommittingSsaid = MutableStateFlow(false)
+    private val _ssaidCommitFailed = MutableStateFlow(false)
+
+    val uiState: StateFlow<RestoreProcessUiState> = combine(
+        mState,
+        _isCommittingSsaid,
+        _ssaidCommitFailed,
+    ) { state, committing, failed ->
+        state.toRestoreProcessUiState().copy(
+            isCommittingSsaid = committing,
+            ssaidCommitFailed = failed,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), mState.value.toRestoreProcessUiState())
 
     fun cancel() {
         // A dialog can outlive the displayed running state; validate against the task itself.
         val state = mState.value
         if (state.backendType == BackupBackendType.Archive && state.status == RestoreProcessStatus.Processing) {
             RestoreService.cancel(App.application, mTaskId)
+        }
+    }
+
+    fun commitPendingSsaids() {
+        val pending = mState.value.pendingSsaidChanges
+        if (pending.isEmpty() || _isCommittingSsaid.value) {
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            _isCommittingSsaid.value = true
+            _ssaidCommitFailed.value = false
+            val ok = runCatching { RemoteRootService.commitPendingSsaidsAndSoftReboot(changes = pending) }.getOrDefault(false)
+            if (ok.not()) {
+                _isCommittingSsaid.value = false
+                _ssaidCommitFailed.value = true
+            }
         }
     }
 }
@@ -73,6 +108,7 @@ internal fun RestoreProcessState.toRestoreProcessUiState(): RestoreProcessUiStat
         items.sumOf { it.completedCount.toLong() },
         items.sumOf { it.totalCount.toLong() },
     ) * 100).roundToInt().toString(),
+    pendingSsaidChanges = pendingSsaidChanges,
     isExpired = isExpired,
     items = items.filter { it.totalCount > 0 }.map { item ->
         val currentApp = if (isActive && item.category == RestoreCategory.Apps && item.status == RestoreItemStatus.Processing) {

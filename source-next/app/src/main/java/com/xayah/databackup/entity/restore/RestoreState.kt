@@ -26,4 +26,5 @@ data class RestoreState(
     val inventory: RestoreInventory? = null,
     val selected: Set<String> = emptySet(),
     val appParts: Map<String, Set<BackupSourceCategory>> = emptyMap(),
+    val userRemap: Map<Int, Int> = emptyMap(),
 )

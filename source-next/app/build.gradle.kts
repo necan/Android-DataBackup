@@ -18,6 +18,13 @@ android {
         versionCode = libs.versions.versionCode.get().toInt()
         versionName = libs.versions.versionName.get()
 
+        val buildAllAbis = providers.gradleProperty("buildAllAbis").map { it.toBoolean() }.getOrElse(false)
+        if (buildAllAbis.not()) {
+            ndk {
+                abiFilters += "arm64-v8a"
+            }
+        }
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

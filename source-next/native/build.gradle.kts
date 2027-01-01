@@ -22,6 +22,13 @@ android {
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
 
+        val buildAllAbis = providers.gradleProperty("buildAllAbis").map { it.toBoolean() }.getOrElse(false)
+        if (buildAllAbis.not()) {
+            ndk {
+                abiFilters += "arm64-v8a"
+            }
+        }
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         externalNativeBuild {

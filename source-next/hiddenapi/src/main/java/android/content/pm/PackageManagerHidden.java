@@ -16,6 +16,8 @@
 
 package android.content.pm;
 
+import android.os.UserHandle;
+
 import java.util.List;
 
 import dev.rikka.tools.refine.RefineAs;
@@ -53,11 +55,27 @@ public class PackageManagerHidden {
      */
     public static final int INSTALL_BYPASS_LOW_TARGET_SDK_BLOCK = 0x01000000;
 
+    public static final int FLAG_PERMISSION_USER_SET = 1 << 0;
+
+    public static final int FLAG_PERMISSION_USER_FIXED = 1 << 1;
+
     public List<PackageInfo> getInstalledPackagesAsUser(int flags, int userId) {
         throw new RuntimeException("Stub!");
     }
 
     public PackageInfo getPackageInfoAsUser(String packageName, int flags, int userId) {
+        throw new RuntimeException("Stub!");
+    }
+
+    public void grantRuntimePermission(String packageName, String permissionName, UserHandle user) {
+        throw new RuntimeException("Stub!");
+    }
+
+    public void revokeRuntimePermission(String packageName, String permissionName, UserHandle user) {
+        throw new RuntimeException("Stub!");
+    }
+
+    public void updatePermissionFlags(String permissionName, String packageName, int flagMask, int flagValues, UserHandle user) {
         throw new RuntimeException("Stub!");
     }
 }

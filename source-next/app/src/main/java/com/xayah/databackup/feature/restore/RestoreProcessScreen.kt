@@ -7,5 +7,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 internal fun RestoreProcessScreen(viewModel: RestoreProcessViewModel, onFinish: () -> Unit) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    RestoreProcessContent(uiState = uiState, onCancel = viewModel::cancel, onFinish = onFinish)
+    RestoreProcessContent(
+        uiState = uiState,
+        onCancel = viewModel::cancel,
+        onCommitSsaids = viewModel::commitPendingSsaids,
+        onFinish = onFinish,
+    )
 }

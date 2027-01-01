@@ -18,6 +18,7 @@ internal class ArchiveRestoreHelper : RestoreHelper {
         val source = checkNotNull(request.source as? RestoreSource.Archive) { "Archive restore requires an Archive source" }
         return when (task) {
             is RestoreTask.App -> {
+                val app = task.source
                 val parts = listOf(
                     BackupSourceCategory.Apk,
                     BackupSourceCategory.InternalData,
@@ -25,13 +26,31 @@ internal class ArchiveRestoreHelper : RestoreHelper {
                     BackupSourceCategory.AdditionalData,
                 )
                 for (part in parts) {
-                    val paths = task.source.pathsFor(part)
+                    val paths = app.pathsFor(part)
                     if (paths.isEmpty()) {
                         continue
                     }
                     onEvent(RestoreEvent.AppPartStarted(task, setOf(part)))
-                    RemoteRootService.restoreArchiveApp(source.path, task.source.packageName, task.source.userId, paths)
+                    RemoteRootService.restoreArchiveApp(
+                        archivePath = source.path,
+                        packageName = app.packageName,
+                        userId = app.targetUserId,
+                        sourceUserId = app.userId,
+                        paths = paths,
+                    )
                     onEvent(RestoreEvent.AppPartCompleted(task, setOf(part)))
+                }
+                val metadata = app.runtimeMetadata
+                if (metadata != null) {
+                    val pendingSsaid = RemoteRootService.restoreAppPermissionsAndCollectSsaid(
+                        packageName = app.packageName,
+                        targetUserId = app.targetUserId,
+                        label = app.label,
+                        metadata = metadata,
+                    )
+                    if (pendingSsaid != null) {
+                        onEvent(RestoreEvent.AppSsaidPending(task = task, change = pendingSsaid))
+                    }
                 }
                 emptyList()
             }

@@ -1,8 +1,11 @@
 package com.xayah.databackup.service.backup.archive
 
+import com.squareup.moshi.Moshi
+import com.squareup.moshi.adapter
 import com.xayah.databackup.App.Companion.application
 import com.xayah.databackup.database.entity.App
 import com.xayah.databackup.entity.backup.ApkInstallSource
+import com.xayah.databackup.entity.backup.AppRuntimeMetadata
 import com.xayah.databackup.entity.backup.BackupEvent
 import com.xayah.databackup.entity.backup.BackupOutcome
 import com.xayah.databackup.entity.backup.BackupSourceCategory
@@ -103,6 +106,28 @@ class ArchiveBackupAppsHelper(private val mSourceHelper: BackupAppSourceHelper) 
                         )
                     }
                 }
+            }
+        }
+        if (hasFailures.not()) {
+            runCatching {
+                val metadata = RemoteRootService.collectAppRuntimeMetadata(packageName = app.packageName, userId = app.userId)
+                if (metadata != null) {
+                    val metadataPath = PathHelper.getBackupAppsMetadataFilePath(
+                        parent = backupPath,
+                        packageName = app.packageName,
+                        userId = app.userId,
+                    )
+                    RemoteRootService.mkdirs(PathHelper.getParentPath(metadataPath))
+                    RemoteRootService.writeText(
+                        path = metadataPath,
+                        text = Moshi.Builder().build().adapter<AppRuntimeMetadata>().toJson(metadata),
+                    )
+                }
+            }.onFailure { error ->
+                if (error is CancellationException || error !is Exception) {
+                    throw error
+                }
+                LogHelper.w(TAG, "backup", "Failed to save runtime metadata for ${app.packageName}: ${error.javaClass.simpleName}")
             }
         }
         onEvent(BackupEvent.AppCompleted(app.pkgUserKey))

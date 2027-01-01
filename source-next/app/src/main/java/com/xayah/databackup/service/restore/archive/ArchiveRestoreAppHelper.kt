@@ -26,15 +26,15 @@ internal class ArchiveRestoreAppHelper(private val mCacheDir: File) {
     suspend fun restore(
         archivePath: String,
         packageName: String,
-        userId: Int,
+        sourceUserId: Int,
         paths: List<String>,
         app: ApplicationInfo?,
         seInfo: String?,
         installApks: (String, List<File>, ApkInstallSource?) -> Unit,
         stopAppAndWait: () -> Unit,
     ) {
-        ArchiveRestorePaths.validateAppSelection(archivePath, packageName, userId, paths)
-        val categoryByArchivePath = ArchiveRestorePaths.getAppArchivePaths(archivePath, packageName, userId)
+        ArchiveRestorePaths.validateAppSelection(archivePath, packageName, sourceUserId, paths)
+        val categoryByArchivePath = ArchiveRestorePaths.getAppArchivePaths(archivePath, packageName, sourceUserId)
         val categories = paths.map { categoryByArchivePath.getValue(it) }.toSet()
         require(categories.size == 1) { "Restore one app part at a time" }
         val category = categories.single()
@@ -76,8 +76,8 @@ internal class ArchiveRestoreAppHelper(private val mCacheDir: File) {
                 }
                 BackupSourceCategory.InternalData -> {
                     val archivePathByIsCe = mapOf(
-                        true to PathHelper.getBackupAppsUserFilePath(archivePath, packageName, userId),
-                        false to PathHelper.getBackupAppsUserDeFilePath(archivePath, packageName, userId),
+                        true to PathHelper.getBackupAppsUserFilePath(archivePath, packageName, sourceUserId),
+                        false to PathHelper.getBackupAppsUserDeFilePath(archivePath, packageName, sourceUserId),
                     ).filterValues { it in tarHelperByArchivePath }
                     RestoreInternalDataHelper().restore(
                         checkNotNull(app), checkNotNull(seInfo), archivePathByIsCe,
@@ -88,9 +88,9 @@ internal class ArchiveRestoreAppHelper(private val mCacheDir: File) {
                 }
                 BackupSourceCategory.ExternalData, BackupSourceCategory.AdditionalData -> {
                     val archivePathByDataDirName = mapOf(
-                        PathHelper.EXTERNAL_DATA_DIR_NAME to PathHelper.getBackupAppsDataFilePath(archivePath, packageName, userId),
-                        PathHelper.EXTERNAL_OBB_DIR_NAME to PathHelper.getBackupAppsObbFilePath(archivePath, packageName, userId),
-                        PathHelper.EXTERNAL_MEDIA_DIR_NAME to PathHelper.getBackupAppsMediaFilePath(archivePath, packageName, userId),
+                        PathHelper.EXTERNAL_DATA_DIR_NAME to PathHelper.getBackupAppsDataFilePath(archivePath, packageName, sourceUserId),
+                        PathHelper.EXTERNAL_OBB_DIR_NAME to PathHelper.getBackupAppsObbFilePath(archivePath, packageName, sourceUserId),
+                        PathHelper.EXTERNAL_MEDIA_DIR_NAME to PathHelper.getBackupAppsMediaFilePath(archivePath, packageName, sourceUserId),
                     ).filterValues { it in tarHelperByArchivePath }
                     RestoreExternalDataHelper().restore(
                         archivePath, checkNotNull(app), archivePathByDataDirName,

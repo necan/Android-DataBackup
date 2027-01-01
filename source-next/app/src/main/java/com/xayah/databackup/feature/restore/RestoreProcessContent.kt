@@ -1,7 +1,14 @@
 package com.xayah.databackup.feature.restore
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,10 +48,12 @@ import com.xayah.databackup.ui.theme.DataBackupTheme
 internal fun RestoreProcessContent(
     uiState: RestoreProcessUiState,
     onCancel: () -> Unit,
+    onCommitSsaids: () -> Unit = {},
     onFinish: () -> Unit,
 ) {
     var isCancelDialogVisible by rememberSaveable(uiState.canCancel) { mutableStateOf(false) }
     var isLeaveDialogVisible by rememberSaveable(uiState.canLeave) { mutableStateOf(false) }
+    var isSsaidDialogVisible by rememberSaveable(uiState.pendingSsaidChanges.size) { mutableStateOf(false) }
     val onBack: () -> Unit = {
         when {
             uiState.isTerminal -> onFinish()
@@ -88,6 +97,59 @@ internal fun RestoreProcessContent(
             null
         },
     ) {
+        if (uiState.isTerminal && uiState.pendingSsaidChanges.isNotEmpty()) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.ssaid_pending_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = stringResource(R.string.ssaid_pending_desc, uiState.pendingSsaidChanges.size),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    uiState.pendingSsaidChanges.take(5).forEach { change ->
+                        Text(
+                            text = "• ${change.label.ifBlank { change.packageName }} (u${change.userId}): ${change.ssaid}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    if (uiState.ssaidCommitFailed) {
+                        Text(
+                            text = stringResource(R.string.ssaid_apply_failed),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    Spacer(modifier = Modifier.size(4.dp))
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = uiState.isCommittingSsaid.not(),
+                        onClick = { isSsaidDialogVisible = true },
+                    ) {
+                        Text(
+                            text = if (uiState.isCommittingSsaid) {
+                                stringResource(R.string.ssaid_applying)
+                            } else {
+                                stringResource(R.string.ssaid_apply_and_soft_reboot)
+                            }
+                        )
+                    }
+                }
+            }
+        }
         if (uiState.items.isNotEmpty()) {
             PreferenceGroup {
                 uiState.items.forEach { item ->
@@ -135,6 +197,26 @@ internal fun RestoreProcessContent(
             },
             dismissButton = {
                 DialogDismissButton(text = stringResource(R.string.cancel), onClick = { isLeaveDialogVisible = false })
+            },
+        )
+    }
+    if (isSsaidDialogVisible && uiState.pendingSsaidChanges.isNotEmpty()) {
+        DataBackupDialog(
+            title = stringResource(R.string.ssaid_apply_and_soft_reboot),
+            onDismissRequest = { isSsaidDialogVisible = false },
+            icon = { DialogIcon(imageVector = ImageVector.vectorResource(R.drawable.ic_list_restart)) },
+            content = { Text(stringResource(R.string.ssaid_apply_confirm_desc)) },
+            confirmButton = {
+                DialogActionButton(
+                    text = stringResource(R.string.confirm),
+                    onClick = {
+                        isSsaidDialogVisible = false
+                        onCommitSsaids()
+                    },
+                )
+            },
+            dismissButton = {
+                DialogDismissButton(text = stringResource(R.string.cancel), onClick = { isSsaidDialogVisible = false })
             },
         )
     }

@@ -65,6 +65,7 @@ internal data class RestoreProcessState(
     val backupName: String = "",
     val status: RestoreProcessStatus = RestoreProcessStatus.Pending,
     val items: List<RestoreProcessItem> = emptyList(),
+    val pendingSsaidChanges: List<PendingSsaidChange> = emptyList(),
     val isExpired: Boolean = false,
 ) {
     companion object
@@ -102,7 +103,14 @@ internal fun RestoreRequest.toInitialState(inventory: RestoreInventory?, backupN
     },
 )
 
-internal fun RestoreProcessState.reduce(event: RestoreEvent): RestoreProcessState = copy {
+internal fun RestoreProcessState.reduce(event: RestoreEvent): RestoreProcessState {
+    if (event is RestoreEvent.AppSsaidPending) {
+        val updated = pendingSsaidChanges.filterNot {
+            it.userId == event.change.userId && it.packageName == event.change.packageName
+        } + event.change
+        return copy(pendingSsaidChanges = updated)
+    }
+    return copy {
     RestoreProcessState.items transform { items ->
         items.map { item ->
             if (item.category != event.task.category) {
@@ -129,6 +137,7 @@ internal fun RestoreProcessState.reduce(event: RestoreEvent): RestoreProcessStat
             }
         }
     }
+}
 }
 
 private fun RestoreRecordResult.reduce(event: RestoreEvent): RestoreRecordResult = when (event) {
@@ -184,6 +193,7 @@ private fun RestoreRecordResult.reduce(event: RestoreEvent): RestoreRecordResult
             }
         }
     }
+    is RestoreEvent.AppSsaidPending -> this
 }
 
 internal fun RestoreProcessState.finish(status: RestoreProcessStatus): RestoreProcessState = copy {

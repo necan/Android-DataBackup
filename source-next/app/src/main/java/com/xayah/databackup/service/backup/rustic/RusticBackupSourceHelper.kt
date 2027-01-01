@@ -4,6 +4,7 @@ import com.squareup.moshi.Moshi
 import com.squareup.moshi.adapter
 import com.xayah.databackup.database.entity.App
 import com.xayah.databackup.entity.backup.ApkInstallSource
+import com.xayah.databackup.entity.backup.AppRuntimeMetadata
 import com.xayah.databackup.entity.backup.BackupSelection
 import com.xayah.databackup.entity.backup.BackupSkippedSource
 import com.xayah.databackup.entity.backup.BackupSourceCategory
@@ -40,6 +41,7 @@ class RusticBackupSourceHelper(
     ): RusticBackupSources {
         // Resolve each app's enabled options into existing source paths and missing optional paths.
         val installSources = mutableMapOf<Pair<String, Int>, ApkInstallSource>()
+        val runtimeMetadataMap = mutableMapOf<Pair<String, Int>, AppRuntimeMetadata>()
         val appPlans = selection.apps.orEmpty().mapNotNull { app ->
             currentCoroutineContext().ensureActive()
             val apkPaths = if (app.option.apk) {
@@ -70,6 +72,9 @@ class RusticBackupSourceHelper(
                     return@mapNotNull null
                 }
                 installSources[app.packageName to app.userId] = source
+            }
+            RemoteRootService.collectAppRuntimeMetadata(packageName = app.packageName, userId = app.userId)?.let { metadata ->
+                runtimeMetadataMap[app.packageName to app.userId] = metadata
             }
             plan
         }
@@ -115,6 +120,7 @@ class RusticBackupSourceHelper(
                     included = plan.included,
                     skipped = plan.skipped,
                     installSource = installSources[plan.packageName to plan.userId],
+                    runtimeMetadata = runtimeMetadataMap[plan.packageName to plan.userId],
                 )
             },
             included = included.distinctBy { it.path },

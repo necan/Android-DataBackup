@@ -13,4 +13,5 @@ internal sealed interface RestoreEvent {
     data class RecordCompleted(override val task: RestoreTask.Records, val id: String, val isSkipped: Boolean) : RestoreEvent
     data class AppPartStarted(override val task: RestoreTask.App, val parts: Set<BackupSourceCategory>) : RestoreEvent
     data class AppPartCompleted(override val task: RestoreTask.App, val parts: Set<BackupSourceCategory>) : RestoreEvent
+    data class AppSsaidPending(override val task: RestoreTask.App, val change: PendingSsaidChange) : RestoreEvent
 }

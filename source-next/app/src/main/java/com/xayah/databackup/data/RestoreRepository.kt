@@ -78,4 +78,16 @@ class RestoreRepository(
     fun selectAppParts(ids: Set<String>, parts: Set<BackupSourceCategory>, checked: Boolean) {
         _state.update { it.selectAppParts(ids, parts, checked) }
     }
+
+    fun setUserRemap(sourceUserId: Int, targetUserId: Int) {
+        _state.update { current ->
+            val updated = current.userRemap.toMutableMap()
+            if (sourceUserId == targetUserId) {
+                updated.remove(sourceUserId)
+            } else {
+                updated[sourceUserId] = targetUserId
+            }
+            current.copy(userRemap = updated)
+        }
+    }
 }

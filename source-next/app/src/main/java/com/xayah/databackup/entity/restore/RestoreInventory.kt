@@ -6,6 +6,7 @@ import com.xayah.databackup.database.entity.ContactDeserialized
 import com.xayah.databackup.database.entity.MmsDeserialized
 import com.xayah.databackup.database.entity.NetworkUnmarshalled
 import com.xayah.databackup.database.entity.SmsDeserialized
+import com.xayah.databackup.entity.backup.AppRuntimeMetadata
 import com.xayah.databackup.entity.backup.BackupSourceCategory
 import com.xayah.databackup.entity.backup.BackupSourcePath
 
@@ -21,6 +22,7 @@ data class RestoreInventory(
     val mms: Map<String, MmsDeserialized> = emptyMap(),
     val availableAppParts: Map<String, Set<BackupSourceCategory>> = emptyMap(),
     val appSources: Map<String, List<BackupSourcePath>> = emptyMap(),
+    val appRuntimeMetadata: Map<String, AppRuntimeMetadata> = emptyMap(),
 ) {
     fun getIds(category: RestoreCategory): Set<String> = when (category) {
         RestoreCategory.Apps -> apps.keys

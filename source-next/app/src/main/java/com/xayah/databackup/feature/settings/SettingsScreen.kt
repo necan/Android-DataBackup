@@ -28,10 +28,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.xayah.databackup.BuildConfig
 import com.xayah.databackup.R
 import com.xayah.databackup.feature.AboutRoute
 import com.xayah.databackup.feature.AdvancedSettingsRoute
+import com.xayah.databackup.ui.component.BackupStorageDialog
 import com.xayah.databackup.ui.component.CustomSUFileDialog
 import com.xayah.databackup.ui.component.LocalFloatingNavigationBarBottomPadding
 import com.xayah.databackup.ui.component.Preference
@@ -42,6 +44,7 @@ import com.xayah.databackup.ui.component.surfaceTopAppBarColors
 import com.xayah.databackup.ui.component.verticalFadingEdges
 import com.xayah.databackup.util.LaunchedEffect
 import com.xayah.databackup.util.Navigator
+import com.xayah.databackup.util.PathHelper
 import com.xayah.databackup.util.ShellHelper
 import com.xayah.databackup.util.navigateSafely
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +56,8 @@ fun SettingsScreen(navigator: Navigator) {
     val scrollState = rememberScrollState()
     val fadingEdgeState = rememberFadingEdgeState(scrollState, label = "settings")
     var openCustomSUFileDialog by remember { mutableStateOf(false) }
+    var openBackupStorageDialog by remember { mutableStateOf(false) }
+    val currentBackupPath by PathHelper.getBackupPath().collectAsStateWithLifecycle(initialValue = PathHelper.DEFAULT_BACKUP_PATH)
     val unknown = stringResource(R.string.unknown)
     var rootSummary by remember(unknown) { mutableStateOf(unknown) }
     var rootSummaryLoading by remember { mutableStateOf(true) }
@@ -66,6 +71,12 @@ fun SettingsScreen(navigator: Navigator) {
     if (openCustomSUFileDialog) {
         CustomSUFileDialog {
             openCustomSUFileDialog = false
+        }
+    }
+
+    if (openBackupStorageDialog) {
+        BackupStorageDialog {
+            openBackupStorageDialog = false
         }
     }
 
@@ -112,6 +123,8 @@ fun SettingsScreen(navigator: Navigator) {
 
             SettingsApplicationCard(
                 modifier = Modifier.padding(horizontal = 16.dp),
+                backupPath = currentBackupPath,
+                onBackupStorageClick = { openBackupStorageDialog = true },
                 onAdvancedClick = { navigator.navigateSafely(AdvancedSettingsRoute) },
                 onAboutClick = { navigator.navigateSafely(AboutRoute) },
             )
@@ -160,6 +173,8 @@ private fun SettingsOverviewCard(
 @Composable
 private fun SettingsApplicationCard(
     modifier: Modifier = Modifier,
+    backupPath: String,
+    onBackupStorageClick: () -> Unit,
     onAdvancedClick: () -> Unit,
     onAboutClick: () -> Unit,
 ) {
@@ -171,8 +186,9 @@ private fun SettingsApplicationCard(
         )
         SettingsEntry(
             icon = ImageVector.vectorResource(R.drawable.ic_archive),
-            title = stringResource(R.string.backup),
-            subtitle = stringResource(R.string.backup_settings),
+            title = stringResource(R.string.backup_storage_directory),
+            subtitle = backupPath,
+            onClick = onBackupStorageClick,
         )
         SettingsEntry(
             icon = ImageVector.vectorResource(R.drawable.ic_archive_restore),

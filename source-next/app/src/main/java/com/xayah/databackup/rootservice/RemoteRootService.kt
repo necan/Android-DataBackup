@@ -4,6 +4,7 @@ package com.xayah.databackup.rootservice
 
 import android.app.ActivityManagerHidden
 import android.app.ActivityThread
+import android.app.AppOpsManagerHidden
 import android.content.ComponentName
 import android.content.Context
 import android.content.ContextHidden
@@ -43,8 +44,11 @@ import com.xayah.databackup.database.entity.Info
 import com.xayah.databackup.database.entity.Mms
 import com.xayah.databackup.database.entity.Sms
 import com.xayah.databackup.database.entity.Storage
+import com.xayah.databackup.entity.StorageVolumeInfo
 import com.xayah.databackup.entity.backup.ApkInstallSource
+import com.xayah.databackup.entity.backup.AppRuntimeMetadata
 import com.xayah.databackup.entity.backup.BackupCategory
+import com.xayah.databackup.entity.restore.PendingSsaidChange
 import com.xayah.databackup.entity.restore.RestoreProgressCallback
 import com.xayah.databackup.entity.rustic.requireFullSnapshotId
 import com.xayah.databackup.parcelables.ArchiveOperationResultParcelable
@@ -196,6 +200,8 @@ object RemoteRootService {
         private lateinit var mUserManager: UserManagerHidden
         private lateinit var mWifiManager: WifiManagerHidden
         private lateinit var mActivityManager: ActivityManagerHidden
+        private lateinit var mAppOpsManagerHidden: AppOpsManagerHidden
+        private lateinit var mPermissionHelper: PermissionHelper
         private lateinit var mZygiskGuardHelper: ZygiskGuardHelper
         private val mZygiskGuardSessions = ZygiskGuardSessions()
         private val mRusticSourceGuards = mutableSetOf<RusticSourceGuard>()
@@ -248,6 +254,8 @@ object RemoteRootService {
             mUserManager = UserManagerHidden.get(mSystemContext).castTo()
             mWifiManager = mSystemContext.getSystemService(Context.WIFI_SERVICE).castTo()
             mActivityManager = mSystemContext.getSystemService(Context.ACTIVITY_SERVICE).castTo()
+            mAppOpsManagerHidden = mSystemContext.getSystemService(Context.APP_OPS_SERVICE).castTo()
+            mPermissionHelper = PermissionHelper(mPackageManager, mPackageManagerHidden, mAppOpsManagerHidden)
             mZygiskGuardHelper = ZygiskGuardHelper(mActivityManager, mPackageManager, mPackageManagerHidden, mContext.packageName)
         }
 
@@ -765,14 +773,15 @@ object RemoteRootService {
             archivePath: String,
             packageName: String,
             userId: Int,
+            sourceUserId: Int,
             paths: List<String>,
         ) = synchronized(mLock) {
             runCatching {
                 ArchiveRestorePaths.validatePackageName(packageName)
                 require(packageName != mContext.packageName) { "Cannot restore DataBackup while it is running" }
                 require(mUserManager.users.any { it.id == userId }) { "Target user does not exist" }
-                ArchiveRestorePaths.validateAppSelection(archivePath, packageName, userId, paths)
-                val isApkRestore = paths == listOf(PathHelper.getBackupAppsApkFilePath(archivePath, packageName, userId))
+                ArchiveRestorePaths.validateAppSelection(archivePath, packageName, sourceUserId, paths)
+                val isApkRestore = paths == listOf(PathHelper.getBackupAppsApkFilePath(archivePath, packageName, sourceUserId))
                 val applicationInfo = if (isApkRestore) {
                     null
                 } else {
@@ -781,7 +790,7 @@ object RemoteRootService {
                 var seInfo: String? = null
                 if (applicationInfo != null) {
                     check(applicationInfo.flags and ApplicationInfo.FLAG_PERSISTENT == 0) { "Cannot safely stop persistent package" }
-                    val isDeviceProtectedDataOnly = paths == listOf(PathHelper.getBackupAppsUserDeFilePath(archivePath, packageName, userId))
+                    val isDeviceProtectedDataOnly = paths == listOf(PathHelper.getBackupAppsUserDeFilePath(archivePath, packageName, sourceUserId))
                     check(isDeviceProtectedDataOnly || mUserManager.isUserUnlocked(userId)) { "Target user storage is locked" }
                     val applicationInfoHidden: ApplicationInfoHidden = applicationInfo.castTo()
                     seInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -806,7 +815,7 @@ object RemoteRootService {
                         ArchiveRestoreAppHelper(mContext.cacheDir).restore(
                             archivePath = archivePath,
                             packageName = packageName,
-                            userId = userId,
+                            sourceUserId = sourceUserId,
                             paths = paths,
                             app = applicationInfo,
                             seInfo = seInfo,
@@ -824,6 +833,70 @@ object RemoteRootService {
                 }
                 throw IllegalStateException("Archive app restore failed; app data may be partially restored")
             }
+        }
+
+        override fun isUserUnlocked(userId: Int): Boolean = synchronized(mLock) {
+            runCatching { mUserManager.isUserUnlocked(userId) }.getOrDefault(false)
+        }
+
+        override fun collectAppRuntimeMetadataJson(packageName: String, userId: Int): String? = synchronized(mLock) {
+            runCatching {
+                val appInfo = mPackageManagerHidden.getPackageInfoAsUser(packageName, 0, userId).applicationInfo ?: return@synchronized null
+                val ssaid = SsaidHelper.readSsaid(userId = userId, packageName = packageName, uid = appInfo.uid)
+                val permissions = mPermissionHelper.collectPermissions(packageName = packageName, userId = userId)
+                if (ssaid == null && permissions.isEmpty()) {
+                    return@synchronized null
+                }
+                val metadata = AppRuntimeMetadata(
+                    ssaid = ssaid,
+                    permissions = permissions,
+                )
+                mMoshi.adapter<AppRuntimeMetadata>().toJson(metadata)
+            }.onFailure { error ->
+                LogHelper.w(TAG, "collectAppRuntimeMetadataJson", "Failed for $packageName@$userId: ${error.javaClass.simpleName}")
+            }.getOrNull()
+        }
+
+        override fun restoreAppPermissionsAndCollectSsaid(
+            packageName: String,
+            targetUserId: Int,
+            label: String,
+            metadataJson: String,
+        ): String? = synchronized(mLock) {
+            runCatching {
+                val metadata = mMoshi.adapter<AppRuntimeMetadata>().fromJson(metadataJson) ?: return@synchronized null
+                if (metadata.permissions.isNotEmpty()) {
+                    mPermissionHelper.restorePermissions(packageName = packageName, userId = targetUserId, records = metadata.permissions)
+                }
+                val targetSsaid = metadata.ssaid?.takeIf { SsaidHelper.isValidSsaid(it) } ?: return@synchronized null
+                val appInfo = mPackageManagerHidden.getPackageInfoAsUser(packageName, 0, targetUserId).applicationInfo ?: return@synchronized null
+                val currentSsaid = SsaidHelper.readSsaid(userId = targetUserId, packageName = packageName, uid = appInfo.uid)
+                if (currentSsaid.equals(targetSsaid, ignoreCase = true)) {
+                    return@synchronized null
+                }
+                val pending = PendingSsaidChange(
+                    userId = targetUserId,
+                    packageName = packageName,
+                    uid = appInfo.uid,
+                    ssaid = targetSsaid,
+                    label = label.ifBlank { packageName },
+                )
+                mMoshi.adapter<PendingSsaidChange>().toJson(pending)
+            }.onFailure { error ->
+                LogHelper.w(TAG, "restoreAppPermissionsAndCollectSsaid", "Failed for $packageName@$targetUserId: ${error.javaClass.simpleName}")
+            }.getOrNull()
+        }
+
+        override fun commitPendingSsaidsAndSoftReboot(pendingChangesJson: String): Boolean = synchronized(mLock) {
+            runCatching {
+                val changes = mMoshi.adapter<List<PendingSsaidChange>>().fromJson(pendingChangesJson).orEmpty()
+                SsaidHelper.commitPendingSsaidsAndSoftReboot(changes = changes)
+            }.getOrDefault(false)
+        }
+
+        override fun listMountedStorageVolumesJson(): String = synchronized(mLock) {
+            val volumes = StorageVolumeHelper.listMountedVolumes()
+            mMoshi.adapter<List<StorageVolumeInfo>>().toJson(volumes)
         }
 
         override fun restoreArchiveNetworks(
@@ -1537,8 +1610,45 @@ object RemoteRootService {
         service.restoreRusticAppExternalData(repositoryPath, password, snapshotId, packageName, userId, sourceUserId, externalDataPaths)
     }
 
-    suspend fun restoreArchiveApp(archivePath: String, packageName: String, userId: Int, paths: List<String>) = withContext(Dispatchers.IO) {
-        requireService().restoreArchiveApp(archivePath, packageName, userId, paths)
+    suspend fun restoreArchiveApp(
+        archivePath: String,
+        packageName: String,
+        userId: Int,
+        sourceUserId: Int = userId,
+        paths: List<String>,
+    ) = withContext(Dispatchers.IO) {
+        requireService().restoreArchiveApp(archivePath, packageName, userId, sourceUserId, paths)
+    }
+
+    suspend fun isUserUnlocked(userId: Int): Boolean = withContext(Dispatchers.IO) {
+        requireService().isUserUnlocked(userId)
+    }
+
+    suspend fun collectAppRuntimeMetadata(packageName: String, userId: Int): AppRuntimeMetadata? = withContext(Dispatchers.IO) {
+        val json = requireService().collectAppRuntimeMetadataJson(packageName, userId) ?: return@withContext null
+        runCatching { mMoshi.adapter<AppRuntimeMetadata>().fromJson(json) }.getOrNull()
+    }
+
+    suspend fun restoreAppPermissionsAndCollectSsaid(
+        packageName: String,
+        targetUserId: Int,
+        label: String,
+        metadata: AppRuntimeMetadata,
+    ): PendingSsaidChange? = withContext(Dispatchers.IO) {
+        val metadataJson = mMoshi.adapter<AppRuntimeMetadata>().toJson(metadata)
+        val pendingJson = requireService().restoreAppPermissionsAndCollectSsaid(packageName, targetUserId, label, metadataJson)
+            ?: return@withContext null
+        runCatching { mMoshi.adapter<PendingSsaidChange>().fromJson(pendingJson) }.getOrNull()
+    }
+
+    suspend fun commitPendingSsaidsAndSoftReboot(changes: List<PendingSsaidChange>): Boolean = withContext(Dispatchers.IO) {
+        val json = mMoshi.adapter<List<PendingSsaidChange>>().toJson(changes)
+        requireService().commitPendingSsaidsAndSoftReboot(json)
+    }
+
+    suspend fun listMountedStorageVolumes(): List<StorageVolumeInfo> = withContext(Dispatchers.IO) {
+        val json = requireService().listMountedStorageVolumesJson()
+        runCatching { mMoshi.adapter<List<StorageVolumeInfo>>().fromJson(json).orEmpty() }.getOrDefault(emptyList())
     }
 
     internal suspend fun restoreArchiveNetworks(archivePath: String, ids: List<String>, callback: RestoreProgressCallback): List<String> =

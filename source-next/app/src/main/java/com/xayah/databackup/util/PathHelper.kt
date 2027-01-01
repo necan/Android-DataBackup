@@ -135,6 +135,11 @@ object PathHelper {
     fun getBackupAppsMediaFilePath(parent: String, packageName: String, userId: Int): String =
         "${getBackupAppsAddlDataDir(parent, packageName, userId)}/$MEDIA_FILE_NAME"
 
+    fun getBackupAppsMetadataFilePath(parent: String, packageName: String, userId: Int): String =
+        "${getBackupAppDir(parent, packageName, userId)}/${com.xayah.databackup.entity.backup.AppRuntimeMetadata.FILE_NAME}"
+
+    fun getSsaidFilePath(userId: Int): String = "/data/system/users/$userId/settings_ssaid.xml"
+
     fun getPendingArchivePath(outputPath: String, attemptId: String): String =
         "$outputPath.$attemptId$TMP_SUFFIX"
 
