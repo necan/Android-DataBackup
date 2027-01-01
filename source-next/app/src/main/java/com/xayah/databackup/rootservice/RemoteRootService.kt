@@ -1614,8 +1614,8 @@ object RemoteRootService {
         archivePath: String,
         packageName: String,
         userId: Int,
-        sourceUserId: Int = userId,
         paths: List<String>,
+        sourceUserId: Int = userId,
     ) = withContext(Dispatchers.IO) {
         requireService().restoreArchiveApp(archivePath, packageName, userId, sourceUserId, paths)
     }
