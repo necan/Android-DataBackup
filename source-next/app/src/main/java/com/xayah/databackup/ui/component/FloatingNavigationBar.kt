@@ -79,7 +79,6 @@ private const val INDICATOR_SPRING_STIFFNESS = 1_000f
 enum class FloatingNavigationItem(@StringRes val labelRes: Int, @DrawableRes val iconRes: Int) {
     HOME(R.string.home, R.drawable.ic_layout_grid),
     BACKUP(R.string.backup, R.drawable.ic_archive),
-    SCHEDULE(R.string.schedule, R.drawable.ic_calendar_check),
     SETTINGS(R.string.settings, R.drawable.ic_settings),
 }
 

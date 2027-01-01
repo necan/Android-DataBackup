@@ -10,9 +10,6 @@ import kotlinx.serialization.Serializable
 data object MainNavigationRoute : NavKey
 
 @Serializable
-data object UpdatesRoute : NavKey
-
-@Serializable
 data object AdvancedSettingsRoute : NavKey
 
 @Serializable

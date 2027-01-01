@@ -14,7 +14,6 @@ import com.xayah.databackup.data.BackupSelectionRepository
 import com.xayah.databackup.data.CallLogRepository
 import com.xayah.databackup.data.ContactRepository
 import com.xayah.databackup.data.FileRepository
-import com.xayah.databackup.data.GitHubReleaseRepository
 import com.xayah.databackup.data.MessageRepository
 import com.xayah.databackup.data.NetworkRepository
 import com.xayah.databackup.data.RestoreProcessRepository
@@ -38,7 +37,6 @@ import com.xayah.databackup.feature.restore.RestoreProcessViewModel
 import com.xayah.databackup.feature.restore.RestoreSetupViewModel
 import com.xayah.databackup.feature.restore.RestoreViewModel
 import com.xayah.databackup.feature.settings.AdvancedSettingsViewModel
-import com.xayah.databackup.feature.update.UpdatesViewModel
 import com.xayah.databackup.service.backup.BackupAppSourceHelper
 import com.xayah.databackup.service.backup.BackupMetadataHelper
 import com.xayah.databackup.service.backup.BackupMmsSourceHelper
@@ -82,7 +80,6 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
         singleOf(::MessageRepository)
         singleOf(::ArchiveRepository)
         singleOf(::RusticRepository)
-        singleOf(::GitHubReleaseRepository)
         singleOf(::TranslatorRepository)
 
         // Backup configuration and selection
@@ -133,9 +130,8 @@ class App : Application(), SingletonImageLoader.Factory, Configuration.Provider 
         viewModelOf(::RestoreSetupViewModel)
         viewModel { parameters -> RestoreProcessViewModel(get(), parameters.get()) }
 
-        // Dashboard, updates and about screens
+        // Dashboard and about screens
         viewModelOf(::DashboardViewModel)
-        viewModelOf(::UpdatesViewModel)
         viewModelOf(::TranslatorsViewModel)
         viewModelOf(::AdvancedSettingsViewModel)
     }

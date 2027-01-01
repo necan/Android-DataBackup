@@ -52,7 +52,6 @@ import com.xayah.databackup.feature.restore.RestoreProcessViewModel
 import com.xayah.databackup.feature.restore.RestoreViewModel
 import com.xayah.databackup.feature.setup.NoPermKey
 import com.xayah.databackup.feature.setup.SetupActivity
-import com.xayah.databackup.feature.update.UpdatesScreen
 import com.xayah.databackup.service.BackupService
 import com.xayah.databackup.service.RestoreService
 import com.xayah.databackup.ui.component.DataBackupDialog
@@ -230,10 +229,6 @@ class MainActivity : ComponentActivity() {
                         entryProvider = entryProvider {
                             entry<MainNavigationRoute> {
                                 MainNavigationHost(navigator)
-                            }
-
-                            entry<UpdatesRoute> {
-                                UpdatesScreen(navigator)
                             }
 
                             entry<AdvancedSettingsRoute> {

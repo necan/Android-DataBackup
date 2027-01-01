@@ -33,9 +33,7 @@ import com.xayah.databackup.util.Navigator
 import kotlinx.coroutines.launch
 
 private const val PageAnimationDurationMillis = 400
-private val MainNavigationItems = FloatingNavigationItems.filter { item ->
-    item != FloatingNavigationItem.SCHEDULE
-}
+private val MainNavigationItems = FloatingNavigationItems
 
 @Composable
 fun MainNavigationHost(navigator: Navigator) {
